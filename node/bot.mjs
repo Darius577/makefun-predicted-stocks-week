@@ -26,16 +26,28 @@ async function order(body) {
 }
 const acct = await j('/v1/account');
 console.log('equity', acct.equity, 'cash', acct.cash);
-if (PHASE === 'buy') {
-  for (const s of BASKET) await order({ symbol: s, side: 'buy', notional: '2000' });
-} else if (PHASE === 'trim' || PHASE === 'flatten') {
+async function positions() {
   const pos = await j('/v1/positions');
-  const list = pos.positions || pos;
-  for (const p of list) {
-    const qty = Number(p.qty); if (!(qty > 0)) continue;
+  return (pos.positions || pos).filter((p) => Number(p.qty) > 1e-6);
+}
+if (PHASE === 'buy') {
+  // Idempotency guard: a rerun after a partial failure must not double the
+  // book. Only names not already held get their day-one order.
+  const held = new Set((await positions()).map((p) => p.symbol));
+  for (const s of BASKET) {
+    if (held.has(s)) { console.log('skip held', s); continue; }
+    await order({ symbol: s, side: 'buy', notional: '2000' });
+  }
+} else if (PHASE === 'trim' || PHASE === 'flatten') {
+  // Skip dust (sub-micro-share residue from fractional fills): ordering it
+  // wastes a tagged order and can be rejected for size.
+  for (const p of await positions()) {
+    const qty = Number(p.qty);
     const sell = PHASE === 'flatten' ? qty : qty * 0.4;
     await order({ symbol: p.symbol, side: 'sell', qty: sell.toFixed(6) });
   }
+} else if (PHASE === 'status') {
+  for (const p of await positions()) console.log('position', p.symbol, p.qty);
 }
 const after = await j('/v1/account');
 console.log('after equity', after.equity, 'cash', after.cash, 'seq', state.seq);
