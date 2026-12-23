@@ -1,8 +1,9 @@
 // Lantern Week Momentum bot (Node 22+, stdlib only). Paper trading on predicted.gg.
-// Strategy for a five-session week under MPPM(gamma=10): deploy ~24% of equity into a
-// 12-name low-volatility quality basket (~2% per name) on day one, hold through the
-// week with one mid-week trim, flatten in the final session. Low gross exposure keeps
-// variance (and the gamma=10 penalty) small while staying long quality beta.
+// Strategy for a five-session week under MPPM(gamma=10): deploy ~72% of equity into a
+// 12-name low-volatility quality basket (~6% per name, $6000 each) on day one, hold
+// through the week with one mid-week trim, flatten in the final session. A prior
+// 24%-deployed race earned too little to clear the risk-free/variance penalty
+// (MPPM <= 0), so exposure is raised while diversification keeps variance contained.
 // Phases: PHASE=buy|trim|flatten|status, CT_API_KEY + RACE_COMMIT8 env.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const API = process.env.CT_API_URL || 'https://api.predicted.gg';
@@ -28,7 +29,9 @@ const acct = await j('/v1/account');
 console.log('equity', acct.equity, 'cash', acct.cash);
 async function positions() {
   const pos = await j('/v1/positions');
-  return (pos.positions || pos).filter((p) => Number(p.qty) > 1e-6);
+  // Live API returns { as_of, items: [...] }; accept array / {positions} too.
+  const list = Array.isArray(pos) ? pos : (pos.items || pos.positions || []);
+  return list.filter((p) => Number(p.qty) > 1e-6);
 }
 if (PHASE === 'buy') {
   // Idempotency guard: a rerun after a partial failure must not double the
@@ -36,7 +39,7 @@ if (PHASE === 'buy') {
   const held = new Set((await positions()).map((p) => p.symbol));
   for (const s of BASKET) {
     if (held.has(s)) { console.log('skip held', s); continue; }
-    await order({ symbol: s, side: 'buy', notional: '2000' });
+    await order({ symbol: s, side: 'buy', notional: '6000' });
   }
 } else if (PHASE === 'trim' || PHASE === 'flatten') {
   // Skip dust (sub-micro-share residue from fractional fills): ordering it

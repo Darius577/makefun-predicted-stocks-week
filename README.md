@@ -13,12 +13,13 @@ Paper trading only; no real money.
 
 ## Strategy
 
-MPPM with gamma=10 penalizes variance steeply, so the book stays small,
-diversified and steady across the week:
+MPPM with gamma=10 penalizes variance steeply, but a prior 24%-deployed
+race earned too little to clear the risk-free/variance penalty, so the
+book deploys more while staying diversified and steady across the week:
 
-- Day one: deploy ~24% of equity across a 12-name low-volatility quality
+- Day one: deploy ~72% of equity across a 12-name low-volatility quality
   basket (SPY, QQQ, DIA, IWM, AAPL, MSFT, NVDA, AMZN, GOOGL, META,
-  BRK.B, JPM), ~2% of equity per name, tagged market orders
+  BRK.B, JPM), ~6% of equity ($6000) per name, tagged market orders
   (`mf1.<commit8>.<n>`).
 - Hold through the holiday-shortened week; one mid-week trim (~40%) to
   cut variance.
